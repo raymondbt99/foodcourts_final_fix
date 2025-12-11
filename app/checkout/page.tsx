@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, Suspense } from 'react'  // ← Tambahkan Suspense
 import { useCart } from '@/app/context/CartContext'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { 
@@ -17,8 +17,9 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 
-export default function CheckoutPage() {
-  const { items, totalPrice, clearTableCart } = useCart() // Gunakan clearTableCart
+// Buat komponen utama yang menggunakan useSearchParams
+function CheckoutContent() {
+  const { items, totalPrice, clearTableCart } = useCart()
   const router = useRouter()
   const searchParams = useSearchParams()
   
@@ -76,7 +77,6 @@ export default function CheckoutPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
-    // Validasi
     if (!tableId) {
       alert('Error: Tidak ada informasi meja')
       return
@@ -119,10 +119,7 @@ export default function CheckoutPage() {
         throw new Error(result.error || 'Gagal checkout')
       }
 
-      // Clear cart untuk table ini saja
       clearTableCart(tableId)
-      
-      // Redirect ke success page
       router.push(`/order-success?order=${result.orderNumber}&table=${tableId}`)
       
     } catch (error: any) {
@@ -155,7 +152,6 @@ export default function CheckoutPage() {
             <div className="bg-white rounded-xl shadow-md p-6 mb-6">
               <h2 className="text-xl font-bold text-gray-900 mb-4">Informasi Pesanan</h2>
               
-              {/* Table & Stand Info */}
               <div className="grid grid-cols-2 gap-4 mb-6 p-4 bg-gray-50 rounded-lg">
                 <div className="flex items-center">
                   <TableIcon className="h-5 w-5 text-blue-600 mr-2" />
@@ -198,7 +194,6 @@ export default function CheckoutPage() {
                 ))}
               </div>
 
-              {/* Total */}
               <div className="mt-6 pt-6 border-t">
                 <div className="flex justify-between items-center">
                   <span className="text-lg font-semibold text-gray-900">Total Pembayaran:</span>
@@ -209,7 +204,6 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            {/* Customer Info Form */}
             <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-md p-6">
               <h2 className="text-xl font-bold text-gray-900 mb-6">Data Pelanggan</h2>
               
@@ -342,13 +336,11 @@ export default function CheckoutPage() {
               </ul>
             </div>
 
-            {/* Payment Info */}
             {formData.paymentMethod === 'qris' && (
               <div className="bg-green-50 border border-green-200 rounded-xl p-6">
                 <h3 className="font-bold text-green-800 mb-3">Bayar dengan QRIS</h3>
                 <div className="text-center mb-4">
                   <div className="inline-block p-4 bg-white rounded-lg mb-3">
-                    {/* QR Code Placeholder */}
                     <div className="w-48 h-48 bg-gray-200 flex items-center justify-center">
                       <span className="text-gray-500">QR Code</span>
                     </div>
@@ -380,5 +372,21 @@ export default function CheckoutPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+// Komponen utama dengan Suspense
+export default function CheckoutPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Memuat halaman checkout...</p>
+        </div>
+      </div>
+    }>
+      <CheckoutContent />
+    </Suspense>
   )
 }
