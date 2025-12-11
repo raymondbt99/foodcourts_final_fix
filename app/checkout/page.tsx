@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, Suspense } from 'react'  // ← Tambahkan Suspense
+import { useState, Suspense } from 'react'
 import { useCart } from '@/app/context/CartContext'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { 
@@ -10,14 +10,12 @@ import {
   Smartphone, 
   User, 
   Phone, 
-  MapPin,
   ShoppingCart,
   Table as TableIcon,
   ChefHat
 } from 'lucide-react'
 import Link from 'next/link'
 
-// Buat komponen utama yang menggunakan useSearchParams
 function CheckoutContent() {
   const { items, totalPrice, clearTableCart } = useCart()
   const router = useRouter()
@@ -85,6 +83,9 @@ function CheckoutContent() {
     setIsProcessing(true)
 
     try {
+      // Simpan order number untuk referensi
+      const orderNumber = `ORD-${Date.now().toString().slice(-8)}`
+      
       const orderData = {
         customer_name: formData.name,
         phone: formData.phone,
@@ -98,18 +99,57 @@ function CheckoutContent() {
           quantity: item.quantity,
           notes: item.notes || '',
           table_id: item.tableId,
-          stand_id: item.standId
+          stand_id: item.standId,
+          category: item.category,
+          standName: item.standName
         })),
         notes: formData.notes,
-        stand_id: tableItems[0]?.standId
+        stand_id: tableItems[0]?.standId,
+        stand_name: tableItems[0]?.standName || 'Food Court'
       }
 
       console.log('🔄 Mengirim order:', orderData)
 
+      // Simpan data ke localStorage SEBELUM API call agar tersedia di order-success
+      const orderDataForStorage = {
+        orderNumber: orderNumber,
+        customer_name: formData.name,
+        name: formData.name, // Simpan juga dengan key 'name' untuk kompatibilitas
+        phone: formData.phone,
+        payment_method: formData.paymentMethod,
+        paymentMethod: formData.paymentMethod, // Simpan juga dengan key 'paymentMethod'
+        total_amount: tableTotalPrice,
+        totalAmount: tableTotalPrice, // Simpan juga dengan key 'totalAmount'
+        table_id: tableId,
+        tableId: tableId, // Simpan juga dengan key 'tableId'
+        stand_id: tableItems[0]?.standId,
+        standName: tableItems[0]?.standName || 'Food Court',
+        items: tableItems.map(item => ({
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          notes: item.notes || '',
+          category: item.category,
+          standName: item.standName
+        })),
+        notes: formData.notes
+      }
+
+      // Simpan ke localStorage untuk digunakan di order-success page
+      localStorage.setItem('lastOrderData', JSON.stringify(orderDataForStorage))
+      
+      // Juga simpan ke sessionStorage sebagai backup
+      sessionStorage.setItem('lastOrderData', JSON.stringify(orderDataForStorage))
+
+      // Kirim ke API
       const response = await fetch('/api/orders/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderData)
+        body: JSON.stringify({
+          ...orderData,
+          order_number: orderNumber
+        })
       })
 
       const result = await response.json()
@@ -119,12 +159,28 @@ function CheckoutContent() {
         throw new Error(result.error || 'Gagal checkout')
       }
 
+      // Update order number dengan yang dari server jika ada
+      const finalOrderNumber = result.orderNumber || orderNumber
+      
+      // Update localStorage dengan order number dari server
+      localStorage.setItem('lastOrderData', JSON.stringify({
+        ...orderDataForStorage,
+        orderNumber: finalOrderNumber
+      }))
+
+      // Clear cart untuk table ini
       clearTableCart(tableId)
-      router.push(`/order-success?order=${result.orderNumber}&table=${tableId}`)
+      
+      // Redirect ke order-success page dengan order number
+      router.push(`/order-success?order=${finalOrderNumber}&table=${tableId}`)
       
     } catch (error: any) {
       console.error('❌ Error:', error)
       alert(`Gagal: ${error.message}`)
+      
+      // Jika API gagal, masih redirect dengan data di localStorage
+      const orderNumber = `ORD-${Date.now().toString().slice(-8)}`
+      router.push(`/order-success?order=${orderNumber}&table=${tableId}`)
     } finally {
       setIsProcessing(false)
     }
@@ -375,7 +431,6 @@ function CheckoutContent() {
   )
 }
 
-// Komponen utama dengan Suspense
 export default function CheckoutPage() {
   return (
     <Suspense fallback={

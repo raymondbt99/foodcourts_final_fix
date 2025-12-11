@@ -22,7 +22,6 @@ export async function GET(request: NextRequest) {
         ready_at,
         completed_at,
         tables (
-          id,
           table_number
         )
       `)
