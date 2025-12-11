@@ -102,7 +102,7 @@ export default function QRScanner() {
         try {
           // Parse hasil scan
           let standId: string | null = null
-          let tableNumber: string | null = null
+          let tableId: string | null = null
 
           // Format 1: URL dengan query parameter
           if (decodedText.includes('http')) {
@@ -110,37 +110,37 @@ export default function QRScanner() {
               const url = new URL(decodedText)
               const pathMatch = url.pathname.match(/\/stand\/(\d+)/)
               standId = pathMatch ? pathMatch[1] : null
-              tableNumber = url.searchParams.get('table')
+              tableId = url.searchParams.get('table')
             } catch (e) {
               console.log('Not a valid URL, trying other formats')
             }
           }
 
           // Format 2: pattern stand-123-table-456
-          if (!standId || !tableNumber) {
+          if (!standId || !tableId) {
             const pattern1 = decodedText.match(/stand[_-]?(\d+)[_-]?table[_-]?(\d+)/i)
             if (pattern1) {
               standId = pattern1[1]
-              tableNumber = pattern1[2]
+              tableId = pattern1[2]
             }
           }
 
           // Format 3: simple 123-456
-          if (!standId || !tableNumber) {
+          if (!standId || !tableId) {
             const pattern2 = decodedText.match(/^(\d+)[-_](\d+)$/)
             if (pattern2) {
               standId = pattern2[1]
-              tableNumber = pattern2[2]
+              tableId = pattern2[2]
             }
           }
 
-          if (standId && tableNumber) {
+          if (standId && tableId) {
             // Stop scanner
             cleanupScanner()
             setIsScanning(false)
             
             // Redirect
-            router.push(`/stand/${standId}?table=${tableNumber}`)
+            router.push(`/stand/${standId}?table=${tableId}`)
           } else {
             setError('Format QR code tidak dikenali. Pastikan QR code berisi informasi stand dan meja.')
           }
@@ -204,10 +204,10 @@ export default function QRScanner() {
     const standId = prompt('Masukkan ID Stand:')
     if (!standId) return
     
-    const tableNumber = prompt('Masukkan Nomor Meja:')
-    if (!tableNumber) return
+    const tableId = prompt('Masukkan Nomor Meja:')
+    if (!tableId) return
     
-    router.push(`/stand/${standId}?table=${tableNumber}`)
+    router.push(`/stand/${standId}?table=${tableId}`)
   }
 
   const requestCameraPermission = async () => {

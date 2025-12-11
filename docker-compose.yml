@@ -1,9 +1,9 @@
 services:
   app:
     build: .
-    container_name: web_foodcourts2
+    container_name: web_foodcourts3
     ports:
-      - "3002:3000"
+      - "3003:3000"
     env_file:
       - .env
     environment:

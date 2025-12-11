@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 
 interface CartItem {
   id: number
@@ -9,6 +9,7 @@ interface CartItem {
   quantity: number
   standId: number
   standName: string
+  tableId: string // Tambahkan ini
   image_url?: string | null
   category: string
   notes?: string
@@ -23,6 +24,8 @@ interface CartContextType {
   updateQuantity: (id: number, quantity: number) => void
   updateNotes: (id: number, notes: string) => void
   clearCart: () => void
+  getItemsByTable: (tableId: string) => CartItem[] // Tambahkan fungsi baru
+  clearTableCart: (tableId: string) => void // Tambahkan fungsi baru
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined)
@@ -30,16 +33,43 @@ const CartContext = createContext<CartContextType | undefined>(undefined)
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([])
 
+  // Load cart dari localStorage saat pertama render
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedCart = localStorage.getItem('cart')
+      if (savedCart) {
+        try {
+          setItems(JSON.parse(savedCart))
+        } catch (error) {
+          console.error('Error parsing cart:', error)
+        }
+      }
+    }
+  }, [])
+
+  // Save cart ke localStorage setiap kali items berubah
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('cart', JSON.stringify(items))
+    }
+  }, [items])
+
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0)
   const totalPrice = items.reduce((sum, item) => sum + (item.price * item.quantity), 0)
 
   const addToCart = (newItem: Omit<CartItem, 'quantity'>) => {
     setItems(prev => {
-      const existing = prev.find(item => item.id === newItem.id)
+      const existing = prev.find(item => 
+        item.id === newItem.id && 
+        item.standId === newItem.standId &&
+        item.tableId === newItem.tableId
+      )
       
       if (existing) {
         return prev.map(item =>
-          item.id === newItem.id
+          item.id === newItem.id && 
+          item.standId === newItem.standId &&
+          item.tableId === newItem.tableId
             ? { ...item, quantity: item.quantity + 1 }
             : item
         )
@@ -76,6 +106,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const clearCart = () => setItems([])
 
+  // Fungsi untuk mendapatkan items berdasarkan tableId
+  const getItemsByTable = (tableId: string) => {
+    return items.filter(item => item.tableId === tableId)
+  }
+
+  // Fungsi untuk menghapus items berdasarkan tableId
+  const clearTableCart = (tableId: string) => {
+    setItems(prev => prev.filter(item => item.tableId !== tableId))
+  }
+
   return (
     <CartContext.Provider value={{
       items,
@@ -85,7 +125,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       removeFromCart,
       updateQuantity,
       updateNotes,
-      clearCart
+      clearCart,
+      getItemsByTable,
+      clearTableCart
     }}>
       {children}
     </CartContext.Provider>

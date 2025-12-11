@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 
 interface PageProps {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }
 
 async function getStandData(id: string) {
@@ -21,13 +22,16 @@ async function getStandData(id: string) {
   return stand
 }
 
-export default async function StandPage({ params }: PageProps) {
+export default async function StandPage({ params, searchParams }: PageProps) {
   const { id } = await params
+  const searchParamsObj = await searchParams
+  const tableId = searchParamsObj?.table as string || ''
+  
   const stand = await getStandData(id)
 
   if (!stand) {
     notFound()
   }
 
-  return <StandDetail stand={stand} />
+  return <StandDetail stand={stand} tableId={tableId} />
 }

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useCart } from '@/app/context/CartContext'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { 
   ArrowLeft, 
   CreditCard, 
@@ -11,20 +11,30 @@ import {
   User, 
   Phone, 
   MapPin,
-  ShoppingCart  // ✅ TAMBAHKAN INI
+  ShoppingCart,
+  Table as TableIcon,
+  ChefHat
 } from 'lucide-react'
 import Link from 'next/link'
 
 export default function CheckoutPage() {
-  const { items, totalPrice, clearCart } = useCart()
+  const { items, totalPrice, clearTableCart } = useCart() // Gunakan clearTableCart
   const router = useRouter()
+  const searchParams = useSearchParams()
+  
+  // Ambil tableId dari URL
+  const tableId = searchParams.get('table') || ''
+  
+  // Filter items hanya untuk table ini
+  const tableItems = items.filter(item => item.tableId === tableId)
+  const tableTotalPrice = tableItems.reduce((sum, item) => sum + (item.price * item.quantity), 0)
   
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    tableNumber: '',
     paymentMethod: 'cash',
-    notes: ''
+    notes: '',
+    tableId: tableId
   })
   
   const [isProcessing, setIsProcessing] = useState(false)
@@ -37,66 +47,7 @@ export default function CheckoutPage() {
     }).format(price)
   }
 
-const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault()
-  setIsProcessing(true)
-
-  try {
-    // Data yang akan dikirim ke database
-    const orderData = {
-      customer_name: formData.name,
-      phone: formData.phone,
-      table_number: formData.tableNumber,
-      payment_method: formData.paymentMethod,
-      total_amount: totalPrice,
-      items: items.map(item => ({
-        id: item.id,
-        name: item.name,
-        price: item.price,
-        quantity: item.quantity,
-        notes: item.notes || '',
-        stand_id: item.standId
-      })),
-      notes: formData.notes,
-      stand_id: items[0]?.standId || 1 // Ambil dari item pertama
-    }
-
-    console.log('🔄 Mengirim data ke database:', orderData)
-
-    // ⭐⭐ INI YANG PENTING: KIRIM KE DATABASE ⭐⭐
-    const response = await fetch('/api/orders/create', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(orderData)
-    })
-
-    const result = await response.json()
-    console.log('📨 Response dari API:', result)
-
-    if (!response.ok) {
-      throw new Error(result.error || 'Gagal menyimpan ke database')
-    }
-
-    // Simpan order number untuk ditampilkan
-    const orderNumber = result.orderNumber || `ORD-${Date.now().toString().slice(-8)}`
-    
-    // Clear cart
-    clearCart()
-    
-    // Redirect ke success page dengan order number
-    router.push(`/order-success?order=${orderNumber}`)
-    
-  } catch (error: any) {
-    console.error('❌ Error checkout:', error)
-    alert(`Gagal checkout: ${error.message}`)
-  } finally {
-    setIsProcessing(false)
-  }
-}
-
-  if (items.length === 0) {
+  if (tableItems.length === 0) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center p-8">
@@ -104,17 +55,82 @@ const handleSubmit = async (e: React.FormEvent) => {
             <ShoppingCart className="h-8 w-8 text-gray-400" />
           </div>
           <h2 className="text-2xl font-bold text-gray-900 mb-2">Keranjang Kosong</h2>
-          <p className="text-gray-600 mb-6">Silahkan tambahkan menu terlebih dahulu</p>
+          <p className="text-gray-600 mb-6">
+            {tableId 
+              ? `Tidak ada item untuk meja ${tableId}`
+              : 'Silahkan scan QR code meja terlebih dahulu'
+            }
+          </p>
           <Link
-            href="/"
+            href={tableId ? `/?table=${tableId}` : "/"}
             className="inline-flex items-center px-6 py-3 bg-orange-500 text-white rounded-lg hover:bg-orange-600"
           >
             <ArrowLeft className="h-5 w-5 mr-2" />
-            Kembali ke Menu
+            {tableId ? 'Pilih Menu' : 'Cari Stand'}
           </Link>
         </div>
       </div>
     )
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    
+    // Validasi
+    if (!tableId) {
+      alert('Error: Tidak ada informasi meja')
+      return
+    }
+    
+    setIsProcessing(true)
+
+    try {
+      const orderData = {
+        customer_name: formData.name,
+        phone: formData.phone,
+        payment_method: formData.paymentMethod,
+        total_amount: tableTotalPrice,
+        table_id: tableId,
+        items: tableItems.map(item => ({
+          menu_id: item.id,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          notes: item.notes || '',
+          table_id: item.tableId,
+          stand_id: item.standId
+        })),
+        notes: formData.notes,
+        stand_id: tableItems[0]?.standId
+      }
+
+      console.log('🔄 Mengirim order:', orderData)
+
+      const response = await fetch('/api/orders/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderData)
+      })
+
+      const result = await response.json()
+      console.log('📨 Response:', result)
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Gagal checkout')
+      }
+
+      // Clear cart untuk table ini saja
+      clearTableCart(tableId)
+      
+      // Redirect ke success page
+      router.push(`/order-success?order=${result.orderNumber}&table=${tableId}`)
+      
+    } catch (error: any) {
+      console.error('❌ Error:', error)
+      alert(`Gagal: ${error.message}`)
+    } finally {
+      setIsProcessing(false)
+    }
   }
 
   return (
@@ -123,7 +139,7 @@ const handleSubmit = async (e: React.FormEvent) => {
         {/* Header */}
         <div className="mb-8">
           <Link
-            href="/"
+            href={tableId ? `/?table=${tableId}` : "/"}
             className="inline-flex items-center text-gray-600 hover:text-orange-600 mb-6"
           >
             <ArrowLeft className="h-5 w-5 mr-2" />
@@ -137,11 +153,31 @@ const handleSubmit = async (e: React.FormEvent) => {
           {/* Order Summary */}
           <div className="lg:col-span-2">
             <div className="bg-white rounded-xl shadow-md p-6 mb-6">
-              <h2 className="text-xl font-bold text-gray-900 mb-4">Ringkasan Pesanan</h2>
+              <h2 className="text-xl font-bold text-gray-900 mb-4">Informasi Pesanan</h2>
+              
+              {/* Table & Stand Info */}
+              <div className="grid grid-cols-2 gap-4 mb-6 p-4 bg-gray-50 rounded-lg">
+                <div className="flex items-center">
+                  <TableIcon className="h-5 w-5 text-blue-600 mr-2" />
+                  <div>
+                    <p className="text-sm text-gray-500">Meja</p>
+                    <p className="font-medium">{tableId || '-'}</p>
+                  </div>
+                </div>
+                <div className="flex items-center">
+                  <ChefHat className="h-5 w-5 text-orange-600 mr-2" />
+                  <div>
+                    <p className="text-sm text-gray-500">Stand</p>
+                    <p className="font-medium">{tableItems[0]?.standName || '-'}</p>
+                  </div>
+                </div>
+              </div>
+              
+              <h3 className="font-semibold text-gray-900 mb-4">Items Pesanan</h3>
               
               <div className="space-y-4">
-                {items.map(item => (
-                  <div key={item.id} className="flex items-start border-b pb-4">
+                {tableItems.map(item => (
+                  <div key={`${item.id}-${item.tableId}`} className="flex items-start border-b pb-4">
                     <div className="flex-1">
                       <div className="flex justify-between">
                         <h4 className="font-semibold text-gray-900">{item.name}</h4>
@@ -149,9 +185,10 @@ const handleSubmit = async (e: React.FormEvent) => {
                           {formatPrice(item.price * item.quantity)}
                         </span>
                       </div>
-                      <p className="text-sm text-gray-500 mt-1">{item.standName}</p>
                       <div className="flex items-center justify-between mt-2">
-                        <span className="text-gray-600">Qty: {item.quantity}</span>
+                        <span className="text-gray-600 text-sm">
+                          {item.quantity} × {formatPrice(item.price)}
+                        </span>
                         {item.notes && (
                           <span className="text-sm text-gray-500">Catatan: {item.notes}</span>
                         )}
@@ -166,7 +203,7 @@ const handleSubmit = async (e: React.FormEvent) => {
                 <div className="flex justify-between items-center">
                   <span className="text-lg font-semibold text-gray-900">Total Pembayaran:</span>
                   <span className="text-2xl font-bold text-orange-600">
-                    {formatPrice(totalPrice)}
+                    {formatPrice(tableTotalPrice)}
                   </span>
                 </div>
               </div>
@@ -204,21 +241,6 @@ const handleSubmit = async (e: React.FormEvent) => {
                     onChange={(e) => setFormData({...formData, phone: e.target.value})}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                     placeholder="0812-3456-7890"
-                  />
-                </div>
-
-                <div>
-                  <label className="flex items-center text-sm font-medium text-gray-700 mb-2">
-                    <MapPin className="h-4 w-4 mr-2" />
-                    Nomor Meja
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.tableNumber}
-                    onChange={(e) => setFormData({...formData, tableNumber: e.target.value})}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    placeholder="Contoh: A1, B5, atau nomor meja"
                   />
                 </div>
 
@@ -281,7 +303,7 @@ const handleSubmit = async (e: React.FormEvent) => {
                 ) : (
                   <>
                     <CreditCard className="h-5 w-5 mr-2" />
-                    Bayar {formatPrice(totalPrice)}
+                    Bayar {formatPrice(tableTotalPrice)}
                   </>
                 )}
               </button>
@@ -315,7 +337,7 @@ const handleSubmit = async (e: React.FormEvent) => {
                   <div className="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-blue-100 mr-3">
                     <span className="text-sm font-bold">4</span>
                   </div>
-                  <span>Tunggu pesanan Anda diantar ke meja</span>
+                  <span>Pesanan diantar ke meja {tableId}</span>
                 </li>
               </ul>
             </div>
@@ -348,7 +370,7 @@ const handleSubmit = async (e: React.FormEvent) => {
                 <h3 className="font-bold text-yellow-800 mb-3">Bayar Tunai</h3>
                 <div className="space-y-2 text-yellow-700">
                   <p>• Siapkan uang pas atau lebih</p>
-                  <p>• Petugas akan mengantarkan pesanan ke meja</p>
+                  <p>• Petugas akan mengantarkan pesanan ke meja {tableId}</p>
                   <p>• Pembayaran dilakukan saat pesanan diantar</p>
                   <p>• Kembalian akan diberikan oleh petugas</p>
                 </div>

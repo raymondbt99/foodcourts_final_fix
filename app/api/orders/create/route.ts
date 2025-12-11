@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       .insert({
         customer_name: body.customer_name,
         phone: body.phone,
-        table_number: body.table_number,
+        table_id: body.table_id || 1,
         payment_method: body.payment_method,
         total_amount: body.total_amount,
         notes: body.notes || '',

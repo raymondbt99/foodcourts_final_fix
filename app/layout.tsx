@@ -25,7 +25,6 @@ export default function RootLayout({
           <main className="min-h-screen bg-gray-50">
             {children}
           </main>
-          <CartDrawer /> {/* ✅ TAMBAHKAN INI - muncul di semua halaman */}
         </Providers>
       </body>
     </html>
