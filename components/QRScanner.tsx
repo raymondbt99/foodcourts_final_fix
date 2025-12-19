@@ -241,16 +241,6 @@ export default function QRScanner() {
         {!isScanning && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/95 p-4">
             <div className="text-center">
-              <div className="inline-flex items-center justify-center w-20 h-20 bg-blue-100 rounded-full mb-4">
-                <QrCode className="h-10 w-10 text-blue-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-2">
-                Scan QR Code Meja
-              </h3>
-              <p className="text-gray-600 mb-6 max-w-sm">
-                Arahkan kamera ke QR Code yang terletak di meja Anda untuk memulai pemesanan
-              </p>
-              
               {cameraPermission === 'denied' && (
                 <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
                   <p className="text-red-700 text-sm">

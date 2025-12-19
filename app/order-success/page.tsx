@@ -222,7 +222,7 @@ function OrderSuccessContent() {
 
           {/* Success Message */}
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            🎉 Pesanan Berhasil!
+            Pesanan Berhasil!
           </h1>
           <p className="text-gray-600 mb-6">
             Pesanan Anda sedang diproses

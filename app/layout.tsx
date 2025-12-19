@@ -3,13 +3,14 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
 import Header from "@/components/Header";
-import CartDrawer from "@/components/CartDrawer"; // ✅ TAMBAHKAN INI
+import Footer from "@/components/Footer"; // ✅ PASTIKAN PATH INI BENAR
+import CartDrawer from "@/components/CartDrawer";
 
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Food Court - Stand & Menu",
-  description: "Pilih stand dan lihat menu makanan",
+  title: "Pasar Lama Tangerang",
+  description: "Heritage Food & Culinary Center",
 };
 
 export default function RootLayout({
@@ -25,6 +26,7 @@ export default function RootLayout({
           <main className="min-h-screen bg-gray-50">
             {children}
           </main>
+          <Footer />
         </Providers>
       </body>
     </html>
